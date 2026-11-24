@@ -1,0 +1,66 @@
+{
+  "id": "envs",
+  "version": "0.1.0",
+  "api": 1,
+  "squadron": ">=0.56.0",
+  "name": {
+    "en": "Environments",
+    "fr": "Environnements"
+  },
+  "description": {
+    "en": "Staging then production, at a glance: each deployment branch of bitbucket-pipelines.yml with what is deployed, what waits to go out, the commits that would reach production without going through staging, and the staging validation. Deliver opens an agent that shows the commits, waits for your go, then runs the Makefile's merge target and follows the pipeline.",
+    "fr": "La staging puis la production d’un coup d’œil : chaque branche de déploiement de bitbucket-pipelines.yml avec ce qui est déployé, ce qui attend de partir, les commits qui iraient en production sans passer par la staging, et la validation de la staging. Livrer ouvre un agent qui montre les commits, attend votre feu vert, puis lance la cible de fusion du Makefile et suit la pipeline."
+  },
+  "logo": "logo.svg",
+  "wasm": "target/wasm32-wasip2/release/envs.wasm",
+  "permissions": {
+    "exec": [
+      "git"
+    ]
+  },
+  "contributes": {
+    "items": [
+      {
+        "slot": "agent.tools",
+        "id": "envs",
+        "label": {
+          "en": "Environments",
+          "fr": "Environnements"
+        },
+        "hint": {
+          "en": "Staging and production of this project",
+          "fr": "Staging et production de ce projet"
+        },
+        "icon": "remote",
+        "words": [
+          "deploy",
+          "déployer",
+          "livrer",
+          "staging",
+          "preprod",
+          "production",
+          "mep"
+        ],
+        "action": {
+          "panel.open": "main"
+        }
+      }
+    ],
+    "panels": [
+      {
+        "id": "main",
+        "title": {
+          "en": "Environments",
+          "fr": "Environnements"
+        },
+        "page": "panel/index.html"
+      }
+    ],
+    "tools": [
+      {
+        "name": "status",
+        "description": "Tells this project's deployment environments (from bitbucket-pipelines.yml): what each one runs, which commits wait to go out, which would reach production without going through staging, whether staging is validated, their URLs and the Makefile target that delivers them. Read it before delivering anything, and deliver to staging before production."
+      }
+    ]
+  }
+}
