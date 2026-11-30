@@ -226,3 +226,26 @@ details summary {
   color: var(--err-text);
   font-size: 12.5px;
 }
+
+.feature {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.feature code {
+  margin-right: 0;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.env p {
+  margin: 0;
+}

@@ -5,7 +5,6 @@ pub struct Env {
     pub branch: String,
     pub deployment: String,
     pub prod: bool,
-    pub target: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -62,19 +61,20 @@ pub fn deployments(yml: &str) -> Vec<(String, String)> {
     out
 }
 
-fn target_lines<'a>(makefile: &'a str, target: &str) -> Vec<&'a str> {
-    let mut lines = makefile.lines().skip_while(|l| !l.starts_with(&format!("{target}:"))).skip(1);
-    std::iter::from_fn(|| lines.next()).take_while(|l| l.starts_with('\t') || l.trim().is_empty()).collect()
+// The line mentions the ticket key as a whole word: RM-12, not RM-123 nor XRM-12.
+fn mentions(line: &str, key: &str) -> bool {
+    line.match_indices(key).any(|(i, _)| !line[..i].ends_with(|c: char| c.is_ascii_alphanumeric()) && !line[i + key.len()..].starts_with(|c: char| c.is_ascii_digit()))
 }
 
-// The Makefile target that merges into `branch`, and the branch it merges from.
-pub fn make_target(makefile: &str, branch: &str) -> Option<(String, String)> {
-    makefile.lines().filter_map(|l| l.split_once(':').map(|(n, _)| n)).filter(|n| !n.is_empty() && !n.starts_with(['.', '\t', ' ', '#']) && !n.contains(' ')).find_map(|name| {
-        let body = target_lines(makefile, name);
-        let checkout = body.iter().any(|l| l.trim() == format!("git checkout {branch}"));
-        let source = body.iter().find_map(|l| l.trim().strip_prefix("git merge ").map(|s| s.split_whitespace().next().unwrap_or_default().to_string()));
-        source.filter(|_| checkout).map(|s| (name.to_string(), s))
-    })
+// From `git log --first-parent --format=%s <staging>`, newest first: the last delivery of the ticket was its revert.
+pub fn withdrawn(log: &str, ticket: &str) -> bool {
+    let key = ticket.to_lowercase();
+    log.lines().map(str::to_lowercase).find(|l| mentions(l, &key)).is_some_and(|l| l.contains("revert"))
+}
+
+// Staging is fed by pull requests of develop, as in projects that kept a develop branch.
+pub fn fed_by_develop(log: &str) -> bool {
+    log.lines().take(30).map(str::to_lowercase).any(|l| ["merged in develop", "mergé dans develop", "merge branch 'develop'", "merge remote-tracking branch 'origin/develop'"].iter().any(|m| l.starts_with(m)))
 }
 
 // `git log --format=%h%x1f%cs%x1f%s`.
@@ -87,20 +87,10 @@ pub fn commits(log: &str) -> Vec<Commit> {
         .collect()
 }
 
-pub fn envs(yml: &str, makefile: &str) -> (Vec<Env>, Option<String>) {
-    let mut source = None;
-    let mut out: Vec<Env> = deployments(yml)
-        .into_iter()
-        .map(|(branch, deployment)| {
-            let target = make_target(makefile, &branch);
-            if source.is_none() {
-                source = target.as_ref().map(|(_, s)| s.clone());
-            }
-            Env { prod: is_prod(&deployment, &branch), target: target.map(|(t, _)| t).unwrap_or_default(), branch, deployment }
-        })
-        .collect();
+pub fn envs(yml: &str) -> Vec<Env> {
+    let mut out: Vec<Env> = deployments(yml).into_iter().map(|(branch, deployment)| Env { prod: is_prod(&deployment, &branch), branch, deployment }).collect();
     out.sort_by_key(|e| e.prod);
-    (out, source)
+    out
 }
 
 #[cfg(test)]
@@ -109,8 +99,6 @@ mod tests {
 
     const KM: &str = "definitions:\n  steps:\n    - step: &deploy-sync\n        name: Test Deploy\n        deployment: Staging\npipelines:\n    branches:\n        staging:\n            -   step: *build-php\n            -   step:\n                    <<: *deploy-sync\n                    deployment: Staging_1_12\n                    name: Preprod_1_12\n\n        main:\n            -   step:\n                    deployment: Production_1_12\n        develop:\n            -   step:\n                    name: Sync\n    custom:\n        x:\n            - step:\n                deployment: Other\n";
 
-    const MAKE: &str = ".PHONY: default merge-prod merge-preprod\ndefault: merge-preprod\n\nmerge-prod:\n\t@echo -n \"Are you sure? [y/N] \" && read ans\n\tgit pull\n\tgit checkout main\n\tgit merge develop\n\tgit push\n\nmerge-preprod:\n\tgit checkout staging\n\tgit merge develop\n\tgit push\n\nimport-prod:\n\t./sync.sh\n";
-
     #[test]
     fn deploying_branches_of_bitbucket_pipelines() {
         assert_eq!(deployments(KM), [("staging".to_string(), "Staging_1_12".to_string()), ("main".to_string(), "Production_1_12".to_string())]);
@@ -118,18 +106,25 @@ mod tests {
     }
 
     #[test]
-    fn makefile_merge_targets() {
-        assert_eq!(make_target(MAKE, "main"), Some(("merge-prod".into(), "develop".into())));
-        assert_eq!(make_target(MAKE, "staging"), Some(("merge-preprod".into(), "develop".into())));
-        assert_eq!(make_target(MAKE, "staging-rag"), None);
+    fn environments_staging_first() {
+        let e = envs(KM);
+        assert_eq!(e.iter().map(|x| (x.branch.as_str(), x.prod)).collect::<Vec<_>>(), [("staging", false), ("main", true)]);
+        assert!(!is_prod("Preprod", "preprod") && is_prod("Production_1_12", "x") && is_prod("", "master"));
     }
 
     #[test]
-    fn environments_staging_first() {
-        let (e, source) = envs(KM, MAKE);
-        assert_eq!(e.iter().map(|x| (x.branch.as_str(), x.prod, x.target.as_str())).collect::<Vec<_>>(), [("staging", false, "merge-preprod"), ("main", true, "merge-prod")]);
-        assert_eq!(source.as_deref(), Some("develop"));
-        assert!(!is_prod("Preprod", "preprod") && is_prod("Production_1_12", "x") && is_prod("", "master"));
+    fn tickets_withdrawn_from_recette() {
+        let log = "Mergé dans post-mep/20261130_1534 (pull request #986)\nMergé dans revert/RM-12 (pull request #50)\nMergé dans ppr/RM-123 (pull request #49)\nMergé dans ppr/RM-12 (pull request #40)\nMergé dans ppr/RM-7 (pull request #30)\n";
+        assert!(withdrawn(log, "RM-12"));
+        assert!(!withdrawn(log, "RM-123") && !withdrawn(log, "RM-7") && !withdrawn(log, "RM-1"));
+        assert!(!withdrawn("Mergé dans ppr/RM-12 (pull request #60)\nMergé dans revert/RM-12 (pull request #50)\n", "RM-12"));
+    }
+
+    #[test]
+    fn staging_fed_by_develop() {
+        assert!(fed_by_develop("Mergé dans post-mep/20261130_1534 (pull request #986)\nMergé dans develop (pull request #984)\n"));
+        assert!(fed_by_develop("Merged in develop (pull request #982)\n"));
+        assert!(!fed_by_develop("Mergé dans ppr/RM-2315 (pull request #1)\nMergé dans main (pull request #2)\n"));
     }
 
     #[test]

@@ -1,15 +1,15 @@
 {
   "id": "envs",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 1,
-  "squadron": ">=0.56.0",
+  "squadron": ">=0.59.0",
   "name": {
     "en": "Environments",
     "fr": "Environnements"
   },
   "description": {
-    "en": "Staging then production, at a glance: each deployment branch of bitbucket-pipelines.yml with what is deployed, what waits to go out, the commits that would reach production without going through staging, and the staging validation. Deliver opens an agent that shows the commits, waits for your go, then runs the Makefile's merge target and follows the pipeline.",
-    "fr": "La staging puis la production d’un coup d’œil : chaque branche de déploiement de bitbucket-pipelines.yml avec ce qui est déployé, ce qui attend de partir, les commits qui iraient en production sans passer par la staging, et la validation de la staging. Livrer ouvre un agent qui montre les commits, attend votre feu vert, puis lance la cible de fusion du Makefile et suit la pipeline."
+    "en": "Staging, then production, at a glance, following a merge-based git flow: what each deployment branch of bitbucket-pipelines.yml runs, the features to deliver to staging (or develop's commits), those in staging waiting for a release, main not merged back into staging, and the staging validation. Delivering to staging opens an agent that shows the commits, waits for your go, then opens the pull request for you to merge; production goes through the Production release extension.",
+    "fr": "La recette puis la production d’un coup d’œil, avec un flux git par merges : ce que tourne chaque branche de déploiement de bitbucket-pipelines.yml, les features à livrer en recette (ou les commits de develop), celles en recette qui attendent la MEP, main pas remergée dans la recette, et la validation de la recette. Livrer en recette ouvre un agent qui montre les commits, attend votre feu vert, puis ouvre la PR que vous mergez ; la production passe par l’extension MEP."
   },
   "logo": "logo.svg",
   "wasm": "target/wasm32-wasip2/release/envs.wasm",
@@ -59,7 +59,7 @@
     "tools": [
       {
         "name": "status",
-        "description": "Tells this project's deployment environments (from bitbucket-pipelines.yml): what each one runs, which commits wait to go out, which would reach production without going through staging, whether staging is validated, their URLs and the Makefile target that delivers them. Read it before delivering anything, and deliver to staging before production."
+        "description": "Before delivering anything: the deployment environments of the project (from bitbucket-pipelines.yml), what each runs, the features to deliver to staging or develop's commits waiting for it, the features in staging waiting for a release, whether main is merged back into staging, and whether staging is validated. Also states the delivery rules: pull requests the user merges, never a direct merge or push to staging or main."
       }
     ]
   }
