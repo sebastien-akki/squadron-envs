@@ -224,13 +224,11 @@ fn draft(agent: &Agent, r: &Report, ticket: &str) -> Result<(), String> {
 
 fn answer(kind: &str, agent: &Agent, m: &Value) -> Result<Value, String> {
     let text = |k: &str| m[k].as_str().unwrap_or_default().trim().to_string();
+    if let Some(lang) = m["lang"].as_str() {
+        host::state_set("lang", Some(if lang.starts_with("fr") { "fr" } else { "en" }));
+    }
     Ok(match kind {
-        "ready" | "refresh" => {
-            if let Some(lang) = m["lang"].as_str() {
-                host::state_set("lang", Some(if lang.starts_with("fr") { "fr" } else { "en" }));
-            }
-            view(&report(&agent.project)?)
-        }
+        "ready" | "refresh" => view(&report(&agent.project)?),
         "url" => {
             let r = report(&agent.project)?;
             let mut c = config(&r.root);

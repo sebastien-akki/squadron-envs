@@ -1,3 +1,7 @@
+## 0.3.1 · 2026-12-09
+
+- Le panneau suit la langue de Squadron, et en change avec elle, à partir de Squadron 0.86 ; avant, il suit celle de votre système.
+
 ## 0.3.0 · 2026-12-09
 
 - Un nouveau panneau : une ligne de synthèse, les environnements dans une table, puis les features à livrer et celles qui attendent la MEP dans une seule table que vous triez, filtrez et pilotez au clavier (`?` affiche les raccourcis).

@@ -1,17 +1,16 @@
 const me = Math.random().toString(36).slice(2)
-const lang = [...(navigator.languages ?? []), navigator.language, 'en'].map((l) => (l || '').slice(0, 2).toLowerCase()).find((l) => l === 'en' || l === 'fr')
-const fr = lang === 'fr'
+let lang = [...(navigator.languages ?? []), navigator.language, 'en'].map((l) => (l || '').slice(0, 2).toLowerCase()).find((l) => l === 'en' || l === 'fr')
 document.documentElement.lang = lang
 const send = (type, extra = {}) => squadron.send({ ...extra, type, to: me, lang })
 
-const rules = new Intl.PluralRules(lang)
+let rules = new Intl.PluralRules(lang)
 const plural = (n, [one, many]) => `${n} ${rules.select(n) === 'one' ? one : many}`
 const day = (d) => new Date(`${d}T12:00`).toLocaleDateString(lang, { day: 'numeric', month: 'short' })
 const stamp = (ms) => new Date(ms).toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const subject = (s, ticket) => (s.startsWith(ticket) ? s.slice(ticket.length).trimStart() : s)
 
-const T = fr
-  ? {
+const TEXTS = {
+  fr: {
       save: 'Enregistrer',
       cancel: 'Annuler',
       addUrl: 'Ajouter l’URL',
@@ -80,8 +79,8 @@ const T = fr
       noEnv: 'Aucun environnement de déploiement',
       noEnvHelp: (c) => ['bitbucket-pipelines.yml n’a aucune branche sous ', c('pipelines: branches:'), ' dont les steps ont un ', c('deployment'), '.'],
       handoff: (b) => ['La MEP se prépare avec l’extension ', b('MEP'), ' : son bouton MEP dans la barre d’outils de l’agent.'],
-    }
-  : {
+    },
+  en: {
       save: 'Save',
       cancel: 'Cancel',
       addUrl: 'Add URL',
@@ -150,7 +149,9 @@ const T = fr
       noEnv: 'No deployment environment',
       noEnvHelp: (c) => ['bitbucket-pipelines.yml has no branch under ', c('pipelines: branches:'), ' whose steps have a ', c('deployment'), '.'],
       handoff: (b) => ['Releases are prepared by the ', b('Production release'), ' extension: its Release button in the agent’s toolbar.'],
-    }
+    },
+}
+let T = TEXTS[lang]
 
 const ICONS = {
   refresh: '<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8"/>',
@@ -522,6 +523,19 @@ squadron.on((msg) => {
     state.loading = false
     if (key && state.data) state.rowError = { [key]: msg.message }
     else state.error = msg.message
+  }
+  render()
+})
+
+squadron.language?.((next) => {
+  if (next === lang || !TEXTS[next]) return
+  lang = next
+  rules = new Intl.PluralRules(lang)
+  T = TEXTS[lang]
+  document.documentElement.lang = lang
+  if (!state.pending) {
+    state.loading = true
+    send('refresh')
   }
   render()
 })
