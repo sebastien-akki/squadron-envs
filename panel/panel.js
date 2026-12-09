@@ -264,12 +264,12 @@ function urlCell(s) {
       h('button', { className: 'sm', type: 'button', onclick: cancel }, T.cancel),
     )
   }
-  if (!s.url) return h('div', { className: 'url' }, h('button', { id: `edit-${s.env.branch}`, className: 'sm', onclick: () => editUrl(s) }, T.addUrl))
+  if (!s.url) return h('div', { className: 'url' }, h('button', { id: `edit-${s.env.branch}`, className: 'sm', 'aria-label': T.addUrl, title: T.addUrl, onclick: () => editUrl(s) }, icon('edit'), h('span', { className: 'lbl' }, T.addUrl)))
   const shown = s.url.replace(/^https:\/\//, '')
   return h(
     'div',
     { className: 'url' },
-    s.url.startsWith('https://') ? h('a', { href: s.url, title: T.open(env) }, h('span', { className: 'ell' }, shown), icon('open')) : h('span', { className: 'plain', title: T.httpsOnly }, s.url),
+    s.url.startsWith('https://') ? h('a', { href: s.url, title: T.open(env), 'aria-label': T.open(env) }, h('span', { className: 'ell' }, shown), icon('open')) : h('span', { className: 'plain', title: T.httpsOnly }, s.url),
     h('button', { id: `edit-${s.env.branch}`, className: 'icon', 'aria-label': T.editUrl(env), title: T.editUrl(env), onclick: () => editUrl(s) }, icon('edit')),
   )
 }
@@ -294,7 +294,7 @@ function envTable(d) {
           'tr',
           {},
           h('th', { scope: 'row' }, s.env.deployment, h('span', { className: 'chip mono' }, s.env.branch)),
-          h('td', { title: s.head?.subject }, s.head ? [h('span', { className: 'mono' }, s.head.hash), h('span', { className: 'mono dim' }, ` ${day(s.head.date)}`)] : h('span', { className: 'dim' }, T.notOnOrigin)),
+          h('td', { title: s.head?.subject }, s.head ? [h('span', { className: 'mono' }, s.head.hash), h('span', { className: 'mono dim when' }, ` ${day(s.head.date)}`)] : h('span', { className: 'dim' }, T.notOnOrigin)),
           h('td', { className: 'urlcell', colSpan: state.editing === s.env.branch ? 2 : 1 }, urlCell(s)),
           state.editing !== s.env.branch && h('td', {}, envState(s)),
         ),
@@ -354,7 +354,6 @@ function developSection(d) {
           'table',
           { className: 'grid commits' },
           h('caption', { className: 'sr-only' }, T.developCaption),
-          h('colgroup', {}, h('col', { className: 'hash' }), h('col'), h('col', { className: 'date' })),
           h('tbody', {}, list.map((c) => h('tr', {}, h('td', { className: 'mono dim' }, c.hash), h('td', { className: 'ell', title: c.subject }, c.subject), h('td', { className: 'mono dim num' }, day(c.date))))),
           st.incoming.length > 5 && h('tfoot', {}, h('tr', {}, h('td', { colSpan: 3 }, h('button', { id: 'more', className: 'sm', onclick: () => { state.more = !state.more; render() } }, state.more ? T.less : T.more(st.incoming.length - 5))))),
         )
@@ -385,9 +384,9 @@ function featureTable(d) {
         { id: `row-${i}`, tabIndex: -1, className: i === state.cursor ? 'cur' : '', onclick: () => { state.cursor = i; render() } },
         h('td', { className: 'mono tk' }, r.ticket),
         h('td', { className: 'subj', title: r.last?.subject }, r.withdrawn && h('span', { className: 'chip', title: T.withdrawnHelp }, icon('undo'), T.withdrawn), r.last ? subject(r.last.subject, r.ticket) : ''),
-        h('td', { className: 'mono dim num' }, r.last ? day(r.last.date) : ''),
+        h('td', { className: 'mono dim num date' }, r.last ? day(r.last.date) : ''),
         h('td', { className: 'mono num' }, can ? r.ahead : '–'),
-        h('td', { className: 'mono num dim' }, r.stage === 'release' ? r.waiting : r.withdrawn ? '–' : r.waiting - r.ahead),
+        h('td', { className: 'mono num dim staged' }, r.stage === 'release' ? r.waiting : r.withdrawn ? '–' : r.waiting - r.ahead),
         h('td', { className: 'act' }, can && h('button', { id: `deliver-${r.ticket}`, className: 'sm', 'aria-disabled': busy ? 'true' : null, 'aria-label': T.deliverTo(r.ticket), title: T.deliverKey, onclick: (e) => { e.stopPropagation(); state.cursor = i; deliver(r.ticket) } }, busyLabel(busy, T.opening, [icon('deliver'), T.deliver]))),
       ),
     )

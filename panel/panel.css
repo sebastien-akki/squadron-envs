@@ -32,7 +32,7 @@ kbd { display: inline-block; min-width: 16px; padding: 0 4px; border-radius: 3px
 .panel { display: flex; flex-direction: column; gap: 8px; transition: opacity 0.2s; }
 .panel.busy { opacity: 0.55; }
 
-.grid { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; border-radius: 6px; background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--border); font-size: 12.5px; }
+.grid { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: 6px; background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--border); font-size: 12.5px; }
 .grid th, .grid td { height: 36px; padding: 0 10px; text-align: left; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .grid thead th { height: 30px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); }
 .grid tbody td, .grid tbody th, .grid tfoot td { border-top: 1px solid var(--border); }
@@ -40,9 +40,7 @@ kbd { display: inline-block; min-width: 16px; padding: 0 4px; border-radius: 3px
 .grid .num { text-align: right; }
 .grid td.mono { font-size: 12px; }
 
-.envs thead th:nth-child(1) { width: 150px; }
-.envs thead th:nth-child(2) { width: 128px; }
-.envs thead th:nth-child(4) { width: 180px; }
+.envs .urlcell, .feats .subj, .commits td.ell { width: 100%; max-width: 0; }
 .envs tbody th .chip { margin-left: 8px; }
 .url { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .url a { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; font: 12px var(--mono); text-decoration: none; }
@@ -65,7 +63,7 @@ kbd { display: inline-block; min-width: 16px; padding: 0 4px; border-radius: 3px
 .b-text .feedback { margin: 4px 0 0; }
 
 .block { margin-top: 8px; }
-.bar { display: flex; align-items: center; gap: 8px; min-height: 30px; margin-bottom: 8px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 30px; margin-bottom: 8px; }
 .bar h2 { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
 .bar .mono { font-size: 11.5px; }
 .bar .help { font-size: 12px; color: var(--text-dim); }
@@ -78,11 +76,7 @@ kbd { display: inline-block; min-width: 16px; padding: 0 4px; border-radius: 3px
 .search input { width: 130px; height: 26px; padding: 0; border: 0; background: transparent; font-size: 12.5px; }
 .search input:focus { outline: none; }
 
-.feats th.tk { width: 84px; }
-.feats th.date { width: 76px; }
-.feats th.new { width: 88px; }
-.feats th.staged { width: 108px; }
-.feats .act { width: 108px; text-align: right; }
+.feats .act { text-align: right; }
 .feats .subj .chip { margin-right: 6px; vertical-align: 1px; }
 .feats tr.group th { height: 28px; background: color-mix(in srgb, var(--surface-2) 70%, var(--surface-1)); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); }
 .feats tr.group th .mono { margin-left: 8px; font-size: 11.5px; letter-spacing: 0; font-weight: 400; }
@@ -91,7 +85,7 @@ kbd { display: inline-block; min-width: 16px; padding: 0 4px; border-radius: 3px
 .feats tbody tr.cur td { background: var(--surface-2); }
 .feats tbody tr.cur td:first-child { box-shadow: inset 2px 0 0 var(--text-muted); }
 .feats tbody tr:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
-.feats tr.result td { height: auto; padding: 0 10px 8px 94px; border-top: 0; white-space: normal; background: var(--surface-2); }
+.feats tr.result td { height: auto; padding: 0 10px 8px; border-top: 0; white-space: normal; background: var(--surface-2); }
 .feats tr.result .feedback { margin: 0; }
 .feats thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-1); }
 .feats thead th:first-child { border-top-left-radius: 6px; }
@@ -103,8 +97,6 @@ th[aria-sort] button.th { color: var(--text); }
 th[aria-sort] button.th .ic { opacity: 1; }
 .num button.th { flex-direction: row-reverse; margin-left: auto; }
 .grid th.num { text-align: right; }
-.commits col.hash { width: 84px; }
-.commits col.date { width: 76px; }
 .commits tfoot td { text-align: center; }
 
 .quiet { margin: 0; padding: 12px 14px; color: var(--text-muted); font-size: 12.5px; }
@@ -128,3 +120,6 @@ p.quiet { border-radius: 6px; background: var(--surface-1); box-shadow: inset 0 
 .spin { width: 12px; height: 12px; flex: none; -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), var(--text) calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), var(--text) calc(100% - 2px)); }
 @keyframes spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .ring, .spin { animation: none; } }
+
+@media (max-width: 600px) { .feats .staged, .envs .when { display: none; } }
+@media (max-width: 460px) { body { padding: 12px 14px; } .envs td:last-child { white-space: normal; } .feats .date, .envs tbody th .chip { display: none; } .grid th, .grid td { padding: 0 7px; } .url .ell, .url .lbl { display: none; } .url a { flex: none; } }
