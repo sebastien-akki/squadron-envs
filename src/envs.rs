@@ -29,7 +29,6 @@ pub fn is_prod(deployment: &str, branch: &str) -> bool {
     (d.contains("prod") && !d.contains("preprod")) || ["main", "master", "production", "prod"].contains(&branch)
 }
 
-// The branches of `pipelines: branches:` that deploy somewhere, in the file's order.
 pub fn deployments(yml: &str) -> Vec<(String, String)> {
     let lines: Vec<&str> = yml.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#')).collect();
     let Some(p) = lines.iter().position(|l| l.trim() == "pipelines:" && indent(l) == 0) else { return vec![] };
@@ -61,23 +60,19 @@ pub fn deployments(yml: &str) -> Vec<(String, String)> {
     out
 }
 
-// The line mentions the ticket key as a whole word: RM-12, not RM-123 nor XRM-12.
 fn mentions(line: &str, key: &str) -> bool {
     line.match_indices(key).any(|(i, _)| !line[..i].ends_with(|c: char| c.is_ascii_alphanumeric()) && !line[i + key.len()..].starts_with(|c: char| c.is_ascii_digit()))
 }
 
-// From `git log --first-parent --format=%s <staging>`, newest first: the last delivery of the ticket was its revert.
 pub fn withdrawn(log: &str, ticket: &str) -> bool {
     let key = ticket.to_lowercase();
     log.lines().map(str::to_lowercase).find(|l| mentions(l, &key)).is_some_and(|l| l.contains("revert"))
 }
 
-// Staging is fed by pull requests of develop, as in projects that kept a develop branch.
 pub fn fed_by_develop(log: &str) -> bool {
     log.lines().take(30).map(str::to_lowercase).any(|l| ["merged in develop", "mergé dans develop", "merge branch 'develop'", "merge remote-tracking branch 'origin/develop'"].iter().any(|m| l.starts_with(m)))
 }
 
-// `git log --format=%h%x1f%cs%x1f%s`.
 pub fn commits(log: &str) -> Vec<Commit> {
     log.lines()
         .filter_map(|l| {

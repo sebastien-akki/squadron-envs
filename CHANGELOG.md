@@ -1,3 +1,14 @@
+## 0.3.0 · 2026-12-09
+
+- A new panel: a summary line, the environments in a table, then the features to deliver and those waiting for a release in one table you sort, filter and drive with the keyboard (`?` shows the shortcuts).
+- What waits for you, staging to validate and main not merged back, stands out at the top with its action.
+- The URL of an environment opens in your browser; you add or change it with its own button.
+- Delivering shows its result under the row you started it from.
+- A feature withdrawn from staging by a revert is listed to deliver again, even without a new commit.
+- Validating staging checks that it still runs the commit shown, so you never validate one you did not test.
+- The delivery instructions given to the agent are now in English.
+- Needs Squadron 0.73.0 or later.
+
 ## 0.2.0 · 2026-11-30
 
 - Follows the merge-based git flow: deliveries to staging go through a pull request you merge (one ppr branch per feature, or develop where staging is fed by develop), never a direct merge or push.

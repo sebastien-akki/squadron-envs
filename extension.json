@@ -1,8 +1,8 @@
 {
   "id": "envs",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "api": 1,
-  "squadron": ">=0.59.0",
+  "squadron": ">=0.73.0",
   "name": {
     "en": "Environments",
     "fr": "Environnements"
@@ -29,7 +29,7 @@
         },
         "hint": {
           "en": "Staging and production of this project",
-          "fr": "Staging et production de ce projet"
+          "fr": "Recette et production de ce projet"
         },
         "icon": "remote",
         "words": [
