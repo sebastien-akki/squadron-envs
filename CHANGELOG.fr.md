@@ -1,3 +1,14 @@
+## 0.3.0 · 2026-12-09
+
+- Un nouveau panneau : une ligne de synthèse, les environnements dans une table, puis les features à livrer et celles qui attendent la MEP dans une seule table que vous triez, filtrez et pilotez au clavier (`?` affiche les raccourcis).
+- Ce qui vous attend, la recette à valider et main pas remergée, ressort en haut avec son action.
+- L’URL d’un environnement s’ouvre dans votre navigateur ; vous l’ajoutez ou la modifiez avec son propre bouton.
+- Livrer affiche son résultat sous la ligne d’où vous l’avez lancé.
+- Une feature retirée de la recette par un revert réapparaît à livrer, même sans nouveau commit.
+- Valider la recette vérifie qu’elle fait toujours tourner le commit affiché : vous ne validez jamais un commit que vous n’avez pas testé.
+- Les instructions de livraison données à l’agent sont désormais en anglais.
+- Demande Squadron 0.73.0 ou plus récent.
+
 ## 0.2.0 · 2026-11-30
 
 - Suit le flux git par merges : une livraison en recette passe par une PR que vous mergez (une branche ppr par feature, ou develop là où la recette est alimentée par develop), jamais par un merge ou un push direct.

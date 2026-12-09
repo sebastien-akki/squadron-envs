@@ -10,7 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 struct Envs;
 
 fn en() -> bool {
-    host::state_get("lang").as_deref() == Some("en")
+    host::state_get("lang").as_deref() != Some("fr")
 }
 
 // Named arguments first: `b = branch` would also match `$a:expr` and reach format! as an opaque expression.
@@ -40,9 +40,7 @@ struct Config {
 struct Feature {
     branch: String,
     ticket: String,
-    // Commits in neither staging nor production: what a delivery to staging would bring.
     ahead: usize,
-    // Commits not in production yet.
     waiting: usize,
     withdrawn: bool,
     last: Option<Commit>,
@@ -53,16 +51,20 @@ struct Status {
     env: Env,
     url: String,
     head: Option<Commit>,
-    // Staging fed by develop: the commits of develop not in staging yet.
     incoming: Vec<Commit>,
-    // Staging: the features to deliver to it. Production: those in staging, waiting for a release.
     features: Vec<Feature>,
-    // Staging: commits of production it lacks, as long as main is not merged back into it.
     behind: usize,
-    // Production: the last release tag.
     release: String,
     validated: Option<Validation>,
     current: bool,
+}
+
+fn to_deliver(f: &Feature) -> bool {
+    f.ahead > 0 || f.withdrawn
+}
+
+fn waits_for_release(f: &Feature, staging: bool) -> bool {
+    !staging || !to_deliver(f)
 }
 
 fn now() -> u64 {
@@ -103,7 +105,6 @@ struct Report {
     note: String,
 }
 
-// The feature branches on origin that are not entirely in production.
 fn features(root: &str, staging: Option<&str>, main: &str, staging_log: &str) -> Vec<Feature> {
     let refs = git(root, &["for-each-ref", "--format=%(refname:short)", "refs/remotes/origin/feature/"]).unwrap_or_default();
     refs.lines()
@@ -123,7 +124,6 @@ fn features(root: &str, staging: Option<&str>, main: &str, staging_log: &str) ->
         .collect()
 }
 
-// Each environment after a fetch at most every 5 minutes: what it runs and what waits to reach it.
 fn report(folder: &str) -> Result<Report, String> {
     let root = git(folder, &["rev-parse", "--show-toplevel"]).map_err(|_| t!("Ce dossier n’est pas un dépôt git.", "This folder is not a git repository."))?.trim().to_string();
     let mut c = config(&root);
@@ -153,13 +153,13 @@ fn report(folder: &str) -> Result<Report, String> {
             let mut s = Status { url: c.urls.get(&env.branch).cloned().unwrap_or_default(), head, validated, current, ..Default::default() };
             if env.prod {
                 s.release = git(&root, &["describe", "--tags", "--abbrev=0", "--match", "release/*", &remote]).unwrap_or_default().trim().to_string();
-                s.features = all.iter().filter(|f| staging.is_none() || (f.ahead == 0 && !f.withdrawn)).cloned().collect();
+                s.features = all.iter().filter(|f| waits_for_release(f, staging.is_some())).cloned().collect();
             } else {
                 s.behind = count(&root, &["rev-list", "--count", "--no-merges", &main, "--not", &remote]);
                 if develop {
                     s.incoming = log(&root, &[&format!("{remote}..origin/develop")]);
                 } else {
-                    s.features = all.iter().filter(|f| f.ahead > 0).cloned().collect();
+                    s.features = all.iter().filter(|f| to_deliver(f)).cloned().collect();
                 }
             }
             s.env = env;
@@ -177,16 +177,12 @@ fn lines(list: &[Commit]) -> String {
     list.iter().map(|c| format!("- {} {} ({})", c.hash, c.subject, c.date)).collect::<Vec<_>>().join("\n")
 }
 
-// A delivery to staging always goes through a pull request the user merges; production goes through the MEP extension.
 fn draft(agent: &Agent, r: &Report, ticket: &str) -> Result<(), String> {
     let s = r.statuses.iter().find(|s| !s.env.prod).ok_or_else(|| t!("Ce projet n’a pas d’environnement de recette.", "This project has no staging environment."))?;
-    let branch = &s.env.branch;
-    let check = if s.url.is_empty() { String::new() } else { t!(", puis vérifie {} sur les écrans touchés", ", then check {} on the screens these changes touch", s.url) };
-    let follow = t!(
-        "Une fois la PR mergée, suis le pipeline de {b} avec l’outil `mep_pipeline` s’il est là (commit\u{a0}: `git rev-parse origin/{b}` après `git fetch`){c}. Ne merge et ne pousse jamais toi-même sur {b}, et jamais de rebase ni de force push sur une branche partagée.",
-        "Once the pull request is merged, follow the {b} pipeline with the `mep_pipeline` tool if you have it (commit: `git rev-parse origin/{b}` after `git fetch`){c}. Never merge or push to {b} yourself, and never rebase or force push a shared branch.",
-        b = branch,
-        c = check
+    let b = &s.env.branch;
+    let check = if s.url.is_empty() { String::new() } else { format!(", then check {} on the screens these changes touch", s.url) };
+    let follow = format!(
+        "Once the pull request is merged, follow the {b} pipeline with the `mep_pipeline` tool if you have it (commit: `git rev-parse origin/{b}` after `git fetch`){check}. Never merge or push to {b} yourself, and never rebase or force push a shared branch."
     );
     let (name, text, goal) = if ticket.is_empty() {
         if !r.develop {
@@ -194,38 +190,26 @@ fn draft(agent: &Agent, r: &Report, ticket: &str) -> Result<(), String> {
         }
         (
             t!("Recette develop", "Staging from develop"),
-            t!(
-                "Livre develop en recette ({b}) par une pull request. Montre-moi d’abord les commits qui partent et attends mon feu vert dans cette conversation. Ensuite, ouvre la PR develop → {b} avec l’outil `create_pull` de Squadron, dis-moi de la merger en «\u{202f}Merge commit\u{202f}», et attends-la avec `wait_pull` (until merged).\n\n{f}\n\nCommits qui partent\u{a0}:\n{l}",
-                "Deliver develop to staging ({b}) through a pull request. First show me the commits that go out and wait for my go in this conversation. Then open the develop → {b} pull request with Squadron's `create_pull` tool, tell me to merge it with “Merge commit”, and wait for it with `wait_pull` (until merged).\n\n{f}\n\nCommits that go out:\n{l}",
-                b = branch,
-                f = follow,
-                l = lines(&s.incoming)
+            format!(
+                "Deliver develop to staging ({b}) through a pull request. First show me the commits that go out and wait for my go in this conversation. Then open the develop → {b} pull request with Squadron's `create_pull` tool, tell me to merge it with “Merge commit”, and wait for it with `wait_pull` (until merged).\n\n{follow}\n\nCommits that go out:\n{}",
+                lines(&s.incoming)
             ),
-            t!("La PR develop → {} est mergée et la recette déployée.", "The develop → {} pull request is merged and staging deployed.", branch),
+            format!("The develop → {b} pull request is merged and staging deployed."),
         )
     } else {
         let f = s.features.iter().find(|f| f.ticket == ticket).ok_or_else(|| t!("La feature {} n’a rien à livrer en recette.", "Feature {} has nothing to deliver to staging.", ticket))?;
+        let t = ticket;
         let again = if f.withdrawn {
-            t!(
-                "\n\n{t} a été retiré de la recette par un revert\u{a0}: sur la branche ppr, commence par annuler ce revert (`git revert -m 1 <merge de revert/{t}>`, retrouvé avec `git log --first-parent origin/{b}`), sinon git croira ses commits déjà livrés.",
-                "\n\n{t} was withdrawn from staging by a revert: on the ppr branch, first revert that revert (`git revert -m 1 <merge of revert/{t}>`, found with `git log --first-parent origin/{b}`), or git will take its commits as already delivered.",
-                t = ticket,
-                b = branch
-            )
+            format!("\n\n{t} was withdrawn from staging by a revert: on the ppr branch, first revert that revert (`git revert -m 1 <merge of revert/{t}>`, found with `git log --first-parent origin/{b}`), or git will take its commits as already delivered.")
         } else {
             String::new()
         };
         (
             t!("Recette {}", "Staging {}", ticket),
-            t!(
-                "Livre {t} en recette ({b}).\n1. `git fetch origin --prune`, puis montre-moi les commits de origin/feature/{t} qui ne sont pas encore en recette, et attends mon feu vert dans cette conversation.\n2. `git switch -c ppr/{t} origin/{b}`, puis `git merge --no-ff origin/feature/{t}`. Montre-moi chaque conflit et convenons de sa résolution avant de committer.\n3. `git push -u origin ppr/{t}`, puis ouvre la PR ppr/{t} → {b} avec l’outil `create_pull` de Squadron, titre «\u{202f}Recette {t}\u{202f}». Dis-moi de la merger en «\u{202f}Merge commit\u{202f}» en fermant la branche source, et attends-la avec `wait_pull` (until merged).{a}\n\n{f}",
-                "Deliver {t} to staging ({b}).\n1. `git fetch origin --prune`, then show me the commits of origin/feature/{t} that are not in staging yet, and wait for my go in this conversation.\n2. `git switch -c ppr/{t} origin/{b}`, then `git merge --no-ff origin/feature/{t}`. Show me each conflict and agree on its resolution before committing.\n3. `git push -u origin ppr/{t}`, then open the ppr/{t} → {b} pull request with Squadron's `create_pull` tool, titled “Recette {t}”. Tell me to merge it with “Merge commit” and close the source branch, and wait for it with `wait_pull` (until merged).{a}\n\n{f}",
-                t = ticket,
-                b = branch,
-                a = again,
-                f = follow
+            format!(
+                "Deliver {t} to staging ({b}).\n1. `git fetch origin --prune`, then show me the commits of origin/feature/{t} that are not in staging yet, and wait for my go in this conversation.\n2. `git switch -c ppr/{t} origin/{b}`, then `git merge --no-ff origin/feature/{t}`. Show me each conflict and agree on its resolution before committing.\n3. `git push -u origin ppr/{t}`, then open the ppr/{t} → {b} pull request with Squadron's `create_pull` tool, titled “Recette {t}”. Tell me to merge it with “Merge commit” and close the source branch, and wait for it with `wait_pull` (until merged).{again}\n\n{follow}"
             ),
-            t!("La PR ppr/{} → {} est mergée et la recette déployée.", "The ppr/{} → {} pull request is merged and staging deployed.", ticket, branch),
+            format!("The ppr/{t} → {b} pull request is merged and staging deployed."),
         )
     };
     let d = json!({
@@ -251,6 +235,9 @@ fn answer(kind: &str, agent: &Agent, m: &Value) -> Result<Value, String> {
             let r = report(&agent.project)?;
             let mut c = config(&r.root);
             let url = text("url");
+            if !url.is_empty() && !url.starts_with("https://") {
+                return Err(t!("L’adresse doit commencer par https://.", "The address must start with https://."));
+            }
             if url.is_empty() { c.urls.remove(&text("branch")) } else { c.urls.insert(text("branch"), url) };
             save(&r.root, &c);
             view(&report(&agent.project)?)
@@ -258,6 +245,9 @@ fn answer(kind: &str, agent: &Agent, m: &Value) -> Result<Value, String> {
         "validate" => {
             let r = report(&agent.project)?;
             let s = r.statuses.iter().find(|s| s.env.branch == text("branch")).and_then(|s| s.head.clone()).ok_or_else(|| t!("Branche introuvable sur origin.", "Branch not found on origin."))?;
+            if !text("commit").is_empty() && text("commit") != s.hash {
+                return Err(t!("La recette a changé depuis l’affichage\u{a0}: elle fait maintenant tourner {}. Testez-la, puis validez.", "Staging changed since this page loaded: it now runs {}. Test it, then validate.", s.hash));
+            }
             let mut c = config(&r.root);
             c.validated.insert(text("branch"), Validation { commit: s.hash, at: now() });
             save(&r.root, &c);
@@ -326,7 +316,7 @@ impl Extension for Envs {
                         block.push_str(&format!(":\n{}", lines(&s.incoming)));
                     }
                 } else {
-                    block.push_str(&format!("\n{} feature(s) with commits not in staging yet", s.features.len()));
+                    block.push_str(&format!("\n{} feature(s) to deliver to staging", s.features.len()));
                 }
             }
             if !s.features.is_empty() {
@@ -342,3 +332,18 @@ impl Extension for Envs {
 }
 
 squadron_extension!(Envs);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_withdrawn_feature_goes_back_to_deliver() {
+        let new = Feature { ahead: 2, waiting: 2, ..Default::default() };
+        let staged = Feature { ahead: 0, waiting: 3, ..Default::default() };
+        let withdrawn = Feature { ahead: 0, waiting: 3, withdrawn: true, ..Default::default() };
+        assert!(to_deliver(&new) && !to_deliver(&staged) && to_deliver(&withdrawn));
+        assert!(!waits_for_release(&new, true) && waits_for_release(&staged, true) && !waits_for_release(&withdrawn, true));
+        assert!(waits_for_release(&new, false));
+    }
+}
