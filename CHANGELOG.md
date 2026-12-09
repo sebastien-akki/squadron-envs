@@ -1,3 +1,7 @@
+## 0.3.1 · 2026-12-09
+
+- The panel follows the language of Squadron, and changes with it, from Squadron 0.86; before, it follows your system's.
+
 ## 0.3.0 · 2026-12-09
 
 - A new panel: a summary line, the environments in a table, then the features to deliver and those waiting for a release in one table you sort, filter and drive with the keyboard (`?` shows the shortcuts).
